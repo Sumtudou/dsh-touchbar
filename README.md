@@ -93,6 +93,37 @@ After editing `app/Sources/main.swift`, inspect the layout without staring at th
 - Launch at login (LaunchAgent)
 - Price-rate hints when the model or window changes
 
+## Configuration
+
+- **Tap destination**: `DSH_WEB_URL`, then `~/.dsh/state/touchbar.json` (`{"webUrl": "https://your-host/"}`), then `http://127.0.0.1:8123/`.
+- **Status file**: the plugin always writes `~/.dsh/state/session-hud.json`; the app reads the same path.
+
+## Privacy
+
+- The balance call uses `DEEPSEEK_API_KEY` in memory only, against `api.deepseek.com/user/balance`; it is never written, printed, or logged.
+- No telemetry. The balance call (once a minute) is the plugin's only outbound request.
+- The repository contains no keys and no personal paths.
+
+## DSH plugin market
+
+This repository ships a format-1 index at `market/index.json` whose install source is this Git repository, so nothing has to be published to npm first.
+
+1. DSH Web UI → **Plugins** → **Discover** → **Add index source**;
+2. Enter `https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/market/index.json`;
+3. Search for “Session HUD” and install.
+
+After publishing to npm (`cd plugin && npm publish`), switch the index entry's `source` to `{"type": "npm"}`. Reaching the official catalog means a PR to the DSH repository.
+
+## Development
+
+After editing `app/Sources/main.swift`, inspect the layout without staring at the hardware:
+
+```sh
+./app/build.sh
+"app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --snapshot /tmp/hud.png           # live data
+"app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --snapshot /tmp/hud.png --demo    # demo data (the repository screenshot)
+```
+
 ## License
 
 MIT

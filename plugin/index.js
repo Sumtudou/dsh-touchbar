@@ -18,8 +18,8 @@ import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-/** Services the feed needs: live agents, Session logs, credentials, and a timer. */
-export const inject = ['agents', 'credentials', 'timer']
+/** Services the feed needs. Credentials stay optional: the feed must work without them. */
+export const inject = ['agents', 'timer']
 
 /**
  * DeepSeek list prices in CNY per million tokens, as `[off-peak, peak]`.
@@ -66,9 +66,13 @@ function rateAt(time) {
   return peak ? 'peak' : 'offpeak'
 }
 
-/** Price one usage record under the route and window that produced it. */
+/**
+ * Price one usage record under the route and window that produced it.
+ * @returns the price in CNY, or null for a model the table does not cover.
+ */
 function costOf(usage, model, time) {
-  const table = PRICES[model] ?? PRICES[FALLBACK_MODEL]
+  const table = PRICES[model]
+  if (table === undefined) return null
   const index = rateAt(time) === 'peak' ? 1 : 0
   const missInput = (usage.inputTokens ?? 0) + (usage.cacheWriteTokens ?? 0)
   const hitInput = usage.cacheReadTokens ?? 0
@@ -116,7 +120,7 @@ function foldEvents(state, events) {
     state.cacheRead += usage.cacheReadTokens ?? 0
     state.cacheWrite += usage.cacheWriteTokens ?? 0
     state.output += usage.outputTokens ?? 0
-    state.cost += cost
+    state.cost = state.cost === null || cost === null ? null : state.cost + cost
     state.last = {
       cost,
       time: event.time,
@@ -196,7 +200,9 @@ export function apply(ctx) {
     if (balanceInFlight || Date.now() - balanceAt < BALANCE_TTL_MS) return
     balanceInFlight = true
     try {
-      const credential = await ctx.credentials.resolve(BALANCE_REF)
+      const credentials = ctx.get?.('credentials')
+      if (credentials === undefined) return
+      const credential = await credentials.resolve(BALANCE_REF)
       if (credential === undefined || credential.value === '') return
       const response = await fetch(BALANCE_URL, {
         headers: { authorization: `Bearer ${credential.value}`, accept: 'application/json' },

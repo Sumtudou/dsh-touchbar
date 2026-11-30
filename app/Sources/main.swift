@@ -61,7 +61,7 @@ struct SessionFeed {
     let model: String
     let rate: String
     let tokens: Tokens
-    let cost: Double
+    let cost: Double?
     let last: LastStep?
 }
 
@@ -108,11 +108,32 @@ enum FeedReader {
                     cacheRead: tokens["cacheRead"] as? Int ?? 0,
                     cacheWrite: tokens["cacheWrite"] as? Int ?? 0
                 ),
-                cost: raw["cost"] as? Double ?? 0,
+                cost: raw["cost"] as? Double,
                 last: lastRaw.map { LastStep(cost: $0["cost"] as? Double ?? 0, time: $0["time"] as? Double ?? 0) }
             ),
             balance: balance
         )
+    }
+}
+
+// MARK: - Configuration
+
+enum AppConfig {
+    /// Where a tap sends the user. `DSH_WEB_URL` wins, then
+    /// `~/.dsh/state/touchbar.json` (`{ "webUrl": "..." }`), then loopback.
+    static var webURL: URL {
+        if let raw = ProcessInfo.processInfo.environment["DSH_WEB_URL"], let url = URL(string: raw) {
+            return url
+        }
+        let file = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent(".dsh/state/touchbar.json")
+        if let data = try? Data(contentsOf: file),
+           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let raw = object["webUrl"] as? String,
+           let url = URL(string: raw) {
+            return url
+        }
+        return URL(string: "http://127.0.0.1:8123/")!
     }
 }
 
@@ -229,6 +250,7 @@ final class HUDView: NSView {
             costLabel.stringValue = ""
             lastLabel.stringValue = ""
             balanceLabel.stringValue = ""
+            costLabel.isHidden = false
             dot.layer?.backgroundColor = NSColor(white: 0.4, alpha: 1).cgColor
             return
         }
@@ -240,6 +262,7 @@ final class HUDView: NSView {
             statusLabel.textColor = NSColor(white: 0.55, alpha: 1)
             tokenLabel.stringValue = ""
             costLabel.stringValue = ""
+            costLabel.isHidden = false
             lastLabel.stringValue = ""
             dot.layer?.backgroundColor = NSColor(white: 0.4, alpha: 1).cgColor
             return
@@ -262,22 +285,41 @@ final class HUDView: NSView {
 
         let billed = session.tokens.input + session.tokens.cacheRead + session.tokens.cacheWrite
         tokenLabel.stringValue = "↑\(compactTokens(billed)) ↓\(compactTokens(session.tokens.output))"
-        costLabel.stringValue = money(session.cost)
+        costLabel.stringValue = session.cost.map { money($0) } ?? "—"
+        costLabel.isHidden = session.cost == nil
         lastLabel.stringValue = session.last.map { "上步 " + money($0.cost) } ?? ""
     }
 }
 
 // MARK: - Offscreen snapshot
 
+/// Synthetic feed used for the repository screenshot; contains no personal data.
+func demoFeed() -> Feed {
+    Feed(
+        stamp: Date().timeIntervalSince1970 * 1000,
+        session: SessionFeed(
+            title: "Refactor the payment service",
+            running: true,
+            waiting: false,
+            model: "deepseek-flash",
+            rate: "peak",
+            tokens: Tokens(input: 41_200, output: 118_400, cacheRead: 9_800_000, cacheWrite: 0),
+            cost: 1.83,
+            last: LastStep(cost: 0.0092, time: 0)
+        ),
+        balance: Balance(currency: "CNY", total: 120.00, available: true)
+    )
+}
+
 /// Render the HUD offscreen to a PNG so the layout can be inspected without
 /// looking at the hardware Touch Bar.
-func snapshot(to path: String) -> Int32 {
+func snapshot(to path: String, demo: Bool = false) -> Int32 {
     let size = NSSize(width: 860, height: 30)
     let container = NSView(frame: NSRect(origin: .zero, size: size))
     container.wantsLayer = true
     container.layer?.backgroundColor = NSColor.black.cgColor
     let view = HUDView(frame: NSRect(origin: .zero, size: size))
-    view.render(FeedReader.read())
+    view.render(demo ? demoFeed() : FeedReader.read())
     container.addSubview(view)
     let window = NSWindow(contentRect: container.frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.contentView = container
@@ -342,8 +384,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     }
 
     @objc func openWebUI() {
-        guard let url = URL(string: "https://dsh.sumtudou.cn/") else { return }
-        NSWorkspace.shared.open(url)
+        NSWorkspace.shared.open(AppConfig.webURL)
     }
 }
 
@@ -353,7 +394,7 @@ _ = NSApplication.shared
 
 let arguments = CommandLine.arguments
 if let index = arguments.firstIndex(of: "--snapshot"), index + 1 < arguments.count {
-    exit(snapshot(to: arguments[index + 1]))
+    exit(snapshot(to: arguments[index + 1], demo: arguments.contains("--demo")))
 }
 
 let app = NSApplication.shared

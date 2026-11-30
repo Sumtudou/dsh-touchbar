@@ -93,6 +93,37 @@ defaults read com.apple.touchbar.agent
 - 开机自启（LaunchAgent）
 - 模型/时段切换时的价格提示
 
+## 配置
+
+- **点击跳转地址**：读环境变量 `DSH_WEB_URL`，其次 `~/.dsh/state/touchbar.json`（`{"webUrl": "https://your-host/"}`），都没有就打开 `http://127.0.0.1:8123/`。
+- **状态文件**：插件固定写 `~/.dsh/state/session-hud.json`（App 读同一个文件）。
+
+## 隐私
+
+- 余额查询只在内存里用 `DEEPSEEK_API_KEY` 调一次 `api.deepseek.com/user/balance`，不写入、不打印、不进日志。
+- 插件不发送任何遥测；唯一的出站请求就是这次余额查询（60 秒一次）。
+- 仓库里没有任何密钥或个人路径。
+
+## 上架 DSH 插件市场
+
+仓库自带一份 format 1 的索引：`market/index.json`，安装源是本仓库的 Git commit（不需要先发 npm）。
+
+1. DSH 网页版 → **插件** → **Discover** → **索引源 → 添加索引源**；
+2. 填 `https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/market/index.json`；
+3. 搜索 “Session HUD” 即可安装。
+
+以后发了 npm（`cd plugin && npm publish`），把索引里的 `source` 换成 `{"type": "npm"}` 就能改成 npm 源。想进官方目录则需要给 DSH 仓库提 PR。
+
+## 开发
+
+改完 `app/Sources/main.swift` 后可以直接看渲染效果，不用盯着硬件：
+
+```sh
+./app/build.sh
+"app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --snapshot /tmp/hud.png           # 真实数据
+"app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --snapshot /tmp/hud.png --demo    # 演示数据（仓库截图就是它）
+```
+
 ## License
 
 MIT
