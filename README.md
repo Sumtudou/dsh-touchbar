@@ -109,10 +109,12 @@ After editing `app/Sources/main.swift`, inspect the layout without staring at th
 This repository ships a format-1 index at `market/index.json` whose install source is this Git repository, so nothing has to be published to npm first.
 
 1. DSH Web UI → **Plugins** → **Discover** → **Add index source**;
-2. Enter `https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/market/index.json`;
+2. Enter `https://sumtudou.github.io/dsh-touchbar/market/index.json` (served by GitHub Pages; fallback: `https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/market/index.json`);
 3. Search for “Session HUD” and install.
 
 After publishing to npm (`cd plugin && npm publish`), switch the index entry's `source` to `{"type": "npm"}`. Reaching the official catalog means a PR to the DSH repository.
+
+When the plugin changes, point `versions[0].source.commit` at the new SHA and sync `market/` plus `plugin/icon.svg` to the `gh-pages` branch.
 
 ## Development
 

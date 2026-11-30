@@ -109,10 +109,12 @@ defaults read com.apple.touchbar.agent
 仓库自带一份 format 1 的索引：`market/index.json`，安装源是本仓库的 Git commit（不需要先发 npm）。
 
 1. DSH 网页版 → **插件** → **Discover** → **索引源 → 添加索引源**；
-2. 填 `https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/market/index.json`；
+2. 填 `https://sumtudou.github.io/dsh-touchbar/market/index.json`（GitHub Pages 托管；备用：`https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/market/index.json`）；
 3. 搜索 “Session HUD” 即可安装。
 
 以后发了 npm（`cd plugin && npm publish`），把索引里的 `source` 换成 `{"type": "npm"}` 就能改成 npm 源。想进官方目录则需要给 DSH 仓库提 PR。
+
+改了插件代码要同步更新索引：把 `market/index.json` 里 `versions[0].source.commit` 换成新提交的 SHA，再把 `market/` 和 `plugin/icon.svg` 同步到 `gh-pages` 分支。
 
 ## 开发
 
