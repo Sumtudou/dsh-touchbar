@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "会话状态栏（Touch Bar）",
+    "description": "把当前 DSH 会话发布成 JSON 状态源，供 Touch Bar 伴侣 App 显示：会话名、运行状态、token、本会话花费、上一步花费和账号余额。"
+  }
+}

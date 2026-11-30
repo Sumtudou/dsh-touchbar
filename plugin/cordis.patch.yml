@@ -1,0 +1,5 @@
+# Session HUD bundle patch: one row inserted into the active profile.
+# The Client half renders the strip; the Host half has nothing to register.
+- insert:
+    - id: session-hud
+      name: 'dsh-session-hud'

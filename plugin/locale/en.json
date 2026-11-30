@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session HUD (Touch Bar)",
+    "description": "Publishes the active DSH session as a JSON status feed for the DSH Touch Bar app: title, status, tokens, live spend, previous-step spend, and account balance."
+  }
+}

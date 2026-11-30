@@ -1,0 +1,41 @@
+{
+  "name": "dsh-session-hud",
+  "version": "0.1.0",
+  "description": "DSH Host status feed for the DSH Touch Bar app: session title, status, tokens, live spend, and account balance in one JSON file.",
+  "license": "MIT",
+  "type": "module",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "touch-bar",
+    "tokens",
+    "cost"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "README.zh.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "homepage": "https://github.com/Sumtudou/dsh-touchbar",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Sumtudou/dsh-touchbar.git",
+    "directory": "plugin"
+  }
+}
