@@ -10,6 +10,7 @@
 - **上一步花了多少钱**
 - **当前账号余额**
 - 点整条 → 打开 DSH 网页版
+- **跟着你正在看的会话走**：切到隔壁会话，标题和花费立刻跟着换
 
 ![DSH Touch Bar](docs/hud@2x.png)
 
@@ -17,7 +18,11 @@
 
 ```
 DSH Host 插件  ──写──▶  ~/.dsh/state/session-hud.json  ──读──▶  Touch Bar App
+       ▲                                                        │
+       └──── ~/.dsh/state/touchbar-view.json ◀── 网页里的信标 ◀──┘
 ```
+
+Host 只能看到「活着的 agent」，看不出你正在浏览哪个会话。所以网页里有一个**不渲染任何东西**的 Client 半：当前会话挂载时，它向 `http://127.0.0.1:17866/session?id=<会话ID>` 发一个本地回环请求（`no-cors`、15 秒心跳）。Touch Bar App 监听这个端口，把 ID 写进 `touchbar-view.json`；Host 读到后就优先显示这个会话，冷会话也会去会话列表里取它的标题和 token。浏览器拦掉了本地网络访问时，Host 退回「最近活跃/等你审批」的启发式。
 
 - **`plugin/`**：一个 DSH bundle（包名 `dsh-session-hud`）。它挂在 DSH Host 进程里，读 agent 注册表、会话事件日志和审批 waterfall，累计 token 与模型路由，按 DeepSeek 价目表算钱，每秒原子写一次 JSON；余额每 60 秒查一次 `GET https://api.deepseek.com/user/balance`。整个过程不发模型请求、不碰浏览器。
 - **`app/`**：一个无 Dock 图标的 AppKit 小程序。它用私有的 `+[NSTouchBar presentSystemModalTouchBar:systemTrayItemIdentifier:]` 把一条自定义视图常驻在 Touch Bar 上，每 0.5 秒读一次 JSON。
@@ -72,6 +77,8 @@ defaults read com.apple.touchbar.agent
 - 只显示“最近活跃或正在运行”的普通会话；子代理不单列。
 - 余额读取需要 `DEEPSEEK_API_KEY`；只有 OAuth 账号登录时可能取不到，此时余额留空。
 - 需要 Touch Bar 机型（MacBookPro17,1 这种），且 Touch Bar 不能处于 F1–F12 模式。
+- 浏览器可能对「公网页面访问本地网络」弹权限框（Chrome 的 Local Network Access）；允许一次即可。拒绝也不影响其他功能，只是不跟随当前会话。
+- 冷会话没有逐条 usage 时间戳，花费按当前时段单价估算。
 - 节假日按工作日价算。
 
 ## 开发
@@ -102,6 +109,7 @@ defaults read com.apple.touchbar.agent
 
 - 余额查询只在内存里用 `DEEPSEEK_API_KEY` 调一次 `api.deepseek.com/user/balance`，不写入、不打印、不进日志。
 - 插件不发送任何遥测；唯一的出站请求就是这次余额查询（60 秒一次）。
+- 浏览器信标只发一个会话 ID，目标是 `127.0.0.1`，不出本机。
 - 仓库里没有任何密钥或个人路径。
 
 ## 上架 DSH 插件市场

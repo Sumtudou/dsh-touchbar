@@ -10,6 +10,7 @@ A persistent strip that always shows:
 - **What the previous step cost**
 - **Your current account balance**
 - Tap the strip to open the DSH Web UI
+- **Follows the Session you are viewing**: switch tabs and the title and spend change with it
 
 ![DSH Touch Bar](docs/hud@2x.png)
 
@@ -17,7 +18,11 @@ A persistent strip that always shows:
 
 ```
 DSH Host plugin  ──writes──▶  ~/.dsh/state/session-hud.json  ──reads──▶  Touch Bar app
+       ▲                                                        │
+       └──── ~/.dsh/state/touchbar-view.json ◀── page beacon ◀──┘
 ```
+
+The Host only sees live agents; it cannot tell which Session you are looking at. A zero-render Client half reports it: while the current Session is mounted, it sends `GET http://127.0.0.1:17866/session?id=<sessionId>` (a `no-cors` loopback request, heartbeat every 15 s). The app listens on that port, writes the id to `touchbar-view.json`, and the Host prefers that Session — including cold ones, whose title and tokens it reads from the Session list. If the browser blocks local-network access, the Host falls back to the “awaiting approval / most recently active” heuristic.
 
 - **`plugin/`** — a DSH bundle (`dsh-session-hud`). It runs inside the DSH Host process: it reads the live agent registry, the Session event logs, and the approval waterfall, accumulates tokens and the model route, prices them against DeepSeek's published rates, and atomically rewrites the JSON once a second. Account balance is refreshed every 60 s from `GET https://api.deepseek.com/user/balance`. No model requests, no browser involvement.
 - **`app/`** — a dock-less AppKit app. It calls the private `+[NSTouchBar presentSystemModalTouchBar:systemTrayItemIdentifier:]` to keep a custom view on the Touch Bar across every app, and reads the JSON every 0.5 s.
@@ -72,6 +77,8 @@ Every `assistant/message` usage record is priced at the window that applied when
 - Shows the most recently active or running top-level session; subagents are not listed separately.
 - Balance needs `DEEPSEEK_API_KEY`; an OAuth-only account may return nothing, and the field stays empty.
 - Requires Touch Bar hardware, with the Touch Bar not pinned to F1–F12 mode.
+- The browser may ask for Local Network Access once (Chrome); allowing it is what enables session following. Declining keeps everything else working.
+- Cold Sessions carry no per-message timestamps, so their spend is estimated at the current rate.
 - Holidays are priced as ordinary weekdays.
 
 ## Development
@@ -102,6 +109,7 @@ After editing `app/Sources/main.swift`, inspect the layout without staring at th
 
 - The balance call uses `DEEPSEEK_API_KEY` in memory only, against `api.deepseek.com/user/balance`; it is never written, printed, or logged.
 - No telemetry. The balance call (once a minute) is the plugin's only outbound request.
+- The page beacon sends only a Session id, to `127.0.0.1`; nothing leaves the machine.
 - The repository contains no keys and no personal paths.
 
 ## DSH plugin market

@@ -12,6 +12,7 @@
 // review without the hardware Touch Bar.
 
 import Cocoa
+import Network
 import ObjectiveC.runtime
 
 // MARK: - Private API bridge
@@ -113,6 +114,90 @@ enum FeedReader {
             ),
             balance: balance
         )
+    }
+}
+
+// MARK: - Beacon listener
+
+/// Loopback HTTP endpoint the Web UI reports the visible Session to:
+/// `GET /session?id=<sessionId>`. The App relays it to the Host plugin through
+/// `~/.dsh/state/touchbar-view.json`, because only the browser knows which
+/// Session the user is looking at.
+final class BeaconServer {
+    static let shared = BeaconServer()
+    static let port: UInt16 = 17866
+
+    private var listener: NWListener?
+    private let queue = DispatchQueue(label: "dev.jay.dsh-touchbar.beacon")
+
+    func start() {
+        guard listener == nil, let port = NWEndpoint.Port(rawValue: Self.port) else { return }
+        let parameters = NWParameters.tcp
+        parameters.allowLocalEndpointReuse = true
+        do {
+            let listener = try NWListener(using: parameters, on: port)
+            listener.newConnectionHandler = { [weak self] connection in
+                self?.handle(connection)
+            }
+            listener.stateUpdateHandler = { state in
+                if case let .failed(error) = state { NSLog("dsh-touchbar: beacon failed: \(error)") }
+            }
+            listener.start(queue: queue)
+            self.listener = listener
+        } catch {
+            NSLog("dsh-touchbar: cannot listen on \(Self.port): \(error)")
+        }
+    }
+
+    private func handle(_ connection: NWConnection) {
+        connection.start(queue: queue)
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 8192) { [weak self] data, _, _, _ in
+            guard let self, let data, let text = String(data: data, encoding: .utf8) else {
+                connection.cancel()
+                return
+            }
+            let head = text.split(separator: "\r\n", maxSplits: 1, omittingEmptySubsequences: false)
+                .first.map(String.init) ?? text
+            let parts = head.split(separator: " ")
+            let method = parts.first.map(String.init) ?? "GET"
+            let target = parts.count > 1 ? String(parts[1]) : "/"
+            if method == "OPTIONS" {
+                self.reply(connection, status: "204 No Content")
+                return
+            }
+            guard let components = URLComponents(string: "http://127.0.0.1\(target)"),
+                  components.path == "/session",
+                  let id = components.queryItems?.first(where: { $0.name == "id" })?.value,
+                  id.isEmpty == false else {
+                self.reply(connection, status: "404 Not Found")
+                return
+            }
+            self.record(id)
+            self.reply(connection, status: "204 No Content")
+        }
+    }
+
+    private func reply(_ connection: NWConnection, status: String) {
+        var response = "HTTP/1.1 \(status)\r\n"
+        response += "Access-Control-Allow-Origin: *\r\n"
+        response += "Access-Control-Allow-Private-Network: true\r\n"
+        response += "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+        response += "Access-Control-Allow-Headers: *\r\n"
+        response += "Content-Length: 0\r\n"
+        response += "Connection: close\r\n\r\n"
+        connection.send(content: Data(response.utf8), completion: .contentProcessed { _ in
+            connection.cancel()
+        })
+    }
+
+    private func record(_ id: String) {
+        let file = URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent(".dsh/state/touchbar-view.json")
+        let payload: [String: Any] = ["id": id, "ts": Date().timeIntervalSince1970 * 1000]
+        guard let data = try? JSONSerialization.data(withJSONObject: payload) else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
+                                                 withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
     }
 }
 
@@ -351,6 +436,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
         touchBar.defaultItemIdentifiers = [mainItem]
         bar = touchBar
         presented = presentSystemModal(touchBar, tray: trayItem)
+        BeaconServer.shared.start()
 
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self else { return }

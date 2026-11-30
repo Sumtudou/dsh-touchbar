@@ -14,12 +14,12 @@
  * every other moment is off-peak at half price). Public holidays are not
  * modelled: add them to {@link HOLIDAYS} to correct those days.
  */
-import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 /** Services the feed needs. Credentials stay optional: the feed must work without them. */
-export const inject = ['agents', 'timer']
+export const inject = ['agents', 'sessionController', 'timer']
 
 /**
  * DeepSeek list prices in CNY per million tokens, as `[off-peak, peak]`.
@@ -133,13 +133,59 @@ function foldEvents(state, events) {
   }
 }
 
-/** Prefer an approval, then the running Session, then the most recently active one. */
+/** Prefer a Session awaiting approval, then the most recently active one. */
 function pick(rows) {
   if (rows.length === 0) return null
   const waiting = rows.filter(row => row.waiting)
-  const running = rows.filter(row => row.running)
-  const ranked = waiting.length > 0 ? waiting : running.length > 0 ? running : rows
+  const ranked = waiting.length > 0 ? waiting : rows
   return ranked.reduce((best, row) => (row.updatedAt > best.updatedAt ? row : best))
+}
+
+/** Read the Session the browser last reported as visible, if still fresh. */
+function readViewId(path) {
+  try {
+    const data = JSON.parse(readFileSync(path, 'utf8'))
+    const id = data?.id
+    const ts = Number(data?.ts)
+    if (typeof id === 'string' && id !== '' && Number.isFinite(ts) && Date.now() - ts < 30_000) return id
+  } catch {
+    // No file, unreadable JSON, or a stale beacon: fall back to the activity pick.
+  }
+  return null
+}
+
+/** Approximate a whole-Session cost from its aggregate usage at one instant. */
+function approximateCost(usage, time) {
+  return costOf({
+    inputTokens: usage.uncachedInputTokens ?? 0,
+    cacheReadTokens: usage.cacheReadTokens ?? 0,
+    cacheWriteTokens: usage.cacheWriteTokens ?? 0,
+    outputTokens: usage.outputTokens ?? 0,
+  }, FALLBACK_MODEL, time)
+}
+
+/** Build the feed row of a Session known only from a list summary. */
+function summaryRow(summary, approvals) {
+  const values = summary.projections?.values ?? {}
+  const usage = values.tokenUsage
+  return {
+    id: summary.sessionId,
+    title: typeof values.title === 'string' ? values.title : null,
+    cwd: summary.cwd ?? null,
+    running: summary.running === true,
+    waiting: (approvals.get(summary.sessionId) ?? 0) > 0,
+    updatedAt: Number(summary.updatedAt) || Date.now(),
+    model: FALLBACK_MODEL,
+    rate: rateAt(Date.now()),
+    tokens: {
+      input: usage?.uncachedInputTokens ?? 0,
+      cacheRead: usage?.cacheReadTokens ?? 0,
+      cacheWrite: usage?.cacheWriteTokens ?? 0,
+      output: usage?.outputTokens ?? 0,
+    },
+    cost: usage === undefined ? null : approximateCost(usage, Date.now()),
+    last: null,
+  }
 }
 
 /** DeepSeek balance endpoint; authenticated with the configured API key. */
@@ -154,7 +200,9 @@ const BALANCE_TTL_MS = 60_000
  * @param ctx - Host plugin context.
  */
 export function apply(ctx) {
-  const file = join(homedir(), '.dsh', 'state', 'session-hud.json')
+  const stateDir = join(homedir(), '.dsh', 'state')
+  const file = join(stateDir, 'session-hud.json')
+  const viewFile = join(stateDir, 'touchbar-view.json')
   const intervalMs = 1000
 
   /** Sessions with an approval request currently pending, by count. */
@@ -229,6 +277,10 @@ export function apply(ctx) {
     }
   }
 
+  /** Latest summary of a viewed Session that is not live, keyed by Session id. */
+  const coldRows = new Map()
+  let coldAt = 0
+
   let lastWritten = ''
   let warned = false
 
@@ -282,12 +334,18 @@ export function apply(ctx) {
       return
     }
 
+    const viewId = readViewId(viewFile)
+    const viewed = viewId === null
+      ? undefined
+      : rows.find(row => row.id === viewId) ?? coldRows.get(viewId)
+    if (viewed !== undefined && !rows.some(row => row.id === viewed.id)) rows = [...rows, viewed]
+
     const payload = {
-      v: 2,
+      v: 3,
       ts: Date.now(),
       currency: 'CNY',
       balance,
-      session: pick(rows),
+      session: viewed ?? pick(rows),
       counts: {
         live: rows.length,
         running: rows.filter(row => row.running).length,
@@ -317,6 +375,32 @@ export function apply(ctx) {
   }, 'session-hud: status feed')
 
   ctx.effect(() => ctx.interval(() => { void refreshBalance() }, BALANCE_TTL_MS), 'session-hud: balance poll')
+
+  // A viewed Session that no live Agent owns cannot be summarized from the
+  // live registry; read it from the Session list, at most every few seconds.
+  ctx.effect(() => ctx.interval(() => {
+    const viewId = readViewId(viewFile)
+    if (viewId === null) return
+    let live = false
+    try {
+      live = ctx.agents.list().some(agent => agent?.session?.id === viewId)
+    } catch {
+      return
+    }
+    if (live) {
+      coldRows.delete(viewId)
+      return
+    }
+    if (coldRows.has(viewId) || Date.now() - coldAt < 3_000) return
+    coldAt = Date.now()
+    void ctx.sessionController.list({}, AbortSignal.timeout(8_000)).then(({ items }) => {
+      const summary = items.find(item => item.sessionId === viewId)
+      if (summary === undefined) return
+      coldRows.set(viewId, summaryRow(summary, approvals))
+    }).catch(() => {
+      // A failed cold read leaves the previous row in place.
+    })
+  }, 1_500), 'session-hud: cold session lookup')
 
   // Status and approval transitions are the interesting moments; refresh now
   // rather than waiting for the next tick.
