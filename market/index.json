@@ -1,0 +1,68 @@
+{
+  "format": 1,
+  "title": {
+    "en": "DSH Touch Bar",
+    "zh": "DSH Touch Bar"
+  },
+  "description": {
+    "en": "A persistent Touch Bar HUD for DeepSeek Harness sessions, with live spend and account balance.",
+    "zh": "常驻在 MacBook Pro Touch Bar 上的 DSH 会话状态栏，实时显示花费和账号余额。"
+  },
+  "metadata": {
+    "categories": {
+      "ui": {
+        "title": {
+          "en": "Interface",
+          "zh": "界面"
+        }
+      }
+    },
+    "labels": {},
+    "sortKeys": {}
+  },
+  "plugins": [
+    {
+      "name": "dsh-session-hud",
+      "title": {
+        "en": "Session HUD (Touch Bar)",
+        "zh": "会话状态栏（Touch Bar）"
+      },
+      "description": {
+        "en": "Publishes the active Session (title, status, tokens, live spend, balance) as a JSON feed for the companion Touch Bar app.",
+        "zh": "把当前会话（名称、状态、token、实时花费、余额）发布成 JSON 状态源，供配套的 Touch Bar App 显示。"
+      },
+      "author": "Sumtudou",
+      "icon": "../plugin/icon.svg",
+      "homepage": "https://github.com/Sumtudou/dsh-touchbar",
+      "repository": {
+        "url": "https://github.com/Sumtudou/dsh-touchbar",
+        "directory": "plugin"
+      },
+      "metadata": {
+        "category": "ui",
+        "keywords": [
+          "touch-bar",
+          "tokens",
+          "cost"
+        ],
+        "labels": [],
+        "sortKeys": {}
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1796055582,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Sumtudou/dsh-touchbar",
+            "commit": "d8caeb0f5f5bcd3c96c0f19e26d878919161202e",
+            "path": "plugin"
+          },
+          "engines": {
+            "dsh": ">=0.2.2"
+          }
+        }
+      ]
+    }
+  ]
+}
