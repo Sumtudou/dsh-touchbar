@@ -2,4 +2,4 @@
 # The Client half renders the strip; the Host half has nothing to register.
 - insert:
     - id: session-hud
-      name: 'dsh-session-hud'
+      name: 'dsh-touchbar'

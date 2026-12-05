@@ -1,5 +1,18 @@
 # Changelog
 
+## Plugin 0.3.0 — 2026-12-05
+
+The bundle package is now **`dsh-touchbar`**. The old name, `dsh-session-hud`,
+was already taken on npm by an unrelated project, and the package name is the
+identity DSH installs and loads.
+
+- `plugin/package.json`, `plugin/cordis.patch.yml`, the Client module id, and
+  the market index move to `dsh-touchbar`. The plugin code is unchanged from
+  0.2.0.
+- The market index still installs from Git until the npm package is published.
+- Reinstalling is a package rename, so remove the old bundle in **Plugins**
+  first; otherwise both copies publish the same feed.
+
 ## 0.3.1 — 2026-12-05
 
 ### Added

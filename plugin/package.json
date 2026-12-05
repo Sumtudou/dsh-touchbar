@@ -1,6 +1,6 @@
 {
-  "name": "dsh-session-hud",
-  "version": "0.2.0",
+  "name": "dsh-touchbar",
+  "version": "0.3.0",
   "description": "DSH Host status feed for the DSH Touch Bar app: follows the visible Session, with tokens, live spend, previous-step spend, and account balance.",
   "license": "MIT",
   "type": "module",
@@ -26,7 +26,6 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "README.zh.md",
     "LICENSE"
   ],
   "dsh": {

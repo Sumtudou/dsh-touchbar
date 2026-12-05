@@ -63,7 +63,7 @@ DSH Host 插件  ──写──▶  ~/.dsh/state/session-hud.json  ──读─
 
 Host 只能看到「活着的 agent」，看不出你正在浏览哪个会话。所以网页里有一个**不渲染任何东西**的 Client 半：当前会话挂载时，它向 `http://127.0.0.1:17866/session?id=<会话ID>` 发一个本地回环请求（`no-cors`、15 秒心跳）。Touch Bar App 监听这个端口，把 ID 写进 `touchbar-view.json`；Host 读到后就优先显示这个会话，冷会话也会去会话列表里取它的标题和 token。浏览器拦掉了本地网络访问时，Host 退回「最近活跃/等你审批」的启发式。
 
-- **`plugin/`**：一个 DSH bundle（包名 `dsh-session-hud`）。它挂在 DSH Host 进程里，读 agent 注册表、会话事件日志和审批 waterfall，累计 token 与模型路由，按 DeepSeek 价目表算钱，每秒原子写一次 JSON；余额每 60 秒查一次 `GET https://api.deepseek.com/user/balance`。整个过程不发模型请求、不碰浏览器。
+- **`plugin/`**：一个 DSH bundle（包名 `dsh-touchbar`）。它挂在 DSH Host 进程里，读 agent 注册表、会话事件日志和审批 waterfall，累计 token 与模型路由，按 DeepSeek 价目表算钱，每秒原子写一次 JSON；余额每 60 秒查一次 `GET https://api.deepseek.com/user/balance`。整个过程不发模型请求、不碰浏览器。
 - **`app/`**：一个无 Dock 图标的 AppKit 小程序。它用私有的 `+[NSTouchBar presentSystemModalTouchBar:systemTrayItemIdentifier:]` 把一条自定义视图常驻在 Touch Bar 上，每 0.5 秒读一次 JSON。
 
 之所以能“常驻在任何 App 上”，靠的是 **system modal touch bar**（私有 API，运行时有、公开 SDK 里没有，所以用 Objective-C runtime 调用）。

@@ -12,7 +12,7 @@
  * its own pick when no beacon arrives.
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-session-hud',
+  id: 'dsh-touchbar',
   factory(require) {
     const React = require('react')
 

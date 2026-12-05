@@ -73,8 +73,28 @@ needs the index to point at the commit that contains it.
 3. Check it in the DSH Web UI: **Plugins → Discover → Add index source**, then
    install the new version. The fallback raw URL must still parse as JSON.
 
-Once the plugin is on npm (`cd plugin && npm publish`), the index entry can use
-`{"type": "npm"}` and step 2 becomes a normal release.
+### Publishing the plugin to npm
+
+The package is `dsh-touchbar` — the original `dsh-session-hud` was taken on npm
+by another project, and the package name is what DSH installs.
+
+```sh
+cd plugin
+npm login                 # once per machine, browser flow
+npm publish --access public
+npm view dsh-touchbar version
+```
+
+Then switch the market entry from Git to npm:
+
+```json
+"source": { "type": "npm" }
+```
+
+keep `versions[0].version` equal to `plugin/package.json`, and run
+`./scripts/sync-pages.sh`. Verify by installing from the market and by checking
+that `npm view` reports the version the index lists. Until the first publish, the
+Git source in the index is what users get.
 
 ## Notarization
 
