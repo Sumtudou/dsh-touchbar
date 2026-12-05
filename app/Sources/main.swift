@@ -8,12 +8,27 @@
 // The system-modal Touch Bar API is private (present in AppKit at runtime but
 // absent from the public SDK), so it is called through the Objective-C runtime.
 //
+// A dock-less app needs somewhere to live, so it also puts a menu bar item in
+// place: strip status, re-present, open the Web UI, launch at login, quit.
+//
 // `--snapshot <path>` renders the same view offscreen to a PNG for layout
-// review without the hardware Touch Bar.
+// review without the hardware Touch Bar; `--doctor` prints an environment
+// report for bug reports.
 
 import Cocoa
 import Network
 import ObjectiveC.runtime
+
+// MARK: - Build metadata
+
+enum BuildInfo {
+    /// Short version from the bundle, or `dev` when running a bare binary.
+    static let version: String = {
+        guard let value = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
+              value.isEmpty == false else { return "dev" }
+        return value
+    }()
+}
 
 // MARK: - Private API bridge
 
@@ -165,15 +180,29 @@ final class BeaconServer {
                 self.reply(connection, status: "204 No Content")
                 return
             }
+            guard method == "GET" || method == "HEAD" else {
+                self.reply(connection, status: "405 Method Not Allowed")
+                return
+            }
             guard let components = URLComponents(string: "http://127.0.0.1\(target)"),
                   components.path == "/session",
                   let id = components.queryItems?.first(where: { $0.name == "id" })?.value,
-                  id.isEmpty == false else {
+                  Self.isPlausibleSessionID(id) else {
                 self.reply(connection, status: "404 Not Found")
                 return
             }
             self.record(id)
             self.reply(connection, status: "204 No Content")
+        }
+    }
+
+    /// Anything on the machine can post a beacon; keep the value bounded and
+    /// boring so it can never be more than an opaque Session id in the feed.
+    private static func isPlausibleSessionID(_ id: String) -> Bool {
+        guard id.isEmpty == false, id.count <= 128 else { return false }
+        return id.allSatisfy { character in
+            character.isLetter || character.isNumber
+                || character == "-" || character == "_" || character == "." || character == ":"
         }
     }
 
@@ -219,6 +248,91 @@ enum AppConfig {
             return url
         }
         return URL(string: "http://127.0.0.1:8123/")!
+    }
+}
+
+// MARK: - Launch at login
+
+/// A per-user LaunchAgent, rather than `SMAppService`: this app is ad-hoc
+/// signed and may live anywhere (including a build directory), and a login
+/// agent only needs an absolute path to the executable.
+enum LaunchAtLogin {
+    static let label = "dev.jay.dsh-touchbar"
+
+    static var agentURL: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents", isDirectory: true)
+            .appendingPathComponent("\(label).plist")
+    }
+
+    static var isEnabled: Bool {
+        FileManager.default.fileExists(atPath: agentURL.path)
+    }
+
+    /// Enable or disable the agent. Returns false when the plist could not be
+    /// written (a read-only home, typically).
+    @discardableResult
+    static func set(_ enabled: Bool) -> Bool {
+        enabled ? enable() : disable()
+    }
+
+    private static func enable() -> Bool {
+        let bundle = Bundle.main.bundleURL
+        guard bundle.pathExtension == "app" else { return false }
+        // `open -a` goes through LaunchServices, so the agent starts a real
+        // foreground app rather than a bare executable in the login session.
+        let plist: [String: Any] = [
+            "Label": label,
+            "ProgramArguments": ["/usr/bin/open", "-a", bundle.path],
+            "RunAtLoad": true,
+            "LimitLoadToSessionType": "Aqua",
+            "ProcessType": "Interactive",
+        ]
+        guard let data = try? PropertyListSerialization.data(
+            fromPropertyList: plist, format: .xml, options: 0
+        ) else { return false }
+        do {
+            try FileManager.default.createDirectory(
+                at: agentURL.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            try data.write(to: agentURL, options: .atomic)
+        } catch {
+            NSLog("dsh-touchbar: cannot write login agent: \(error)")
+            return false
+        }
+        // Re-bootstrap so an edited path takes effect; a failure here only
+        // means the agent was not loaded yet, which RunAtLoad covers next login.
+        launchctl(["bootout", domain, agentURL.path])
+        launchctl(["bootstrap", domain, agentURL.path])
+        return true
+    }
+
+    private static func disable() -> Bool {
+        launchctl(["bootout", domain, agentURL.path])
+        do {
+            try FileManager.default.removeItem(at: agentURL)
+        } catch {
+            // Already absent is the state we want.
+        }
+        return true
+    }
+
+    private static var domain: String { "gui/\(getuid())" }
+
+    @discardableResult
+    private static func launchctl(_ arguments: [String]) -> Int32 {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        do {
+            try process.run()
+        } catch {
+            return -1
+        }
+        process.waitUntilExit()
+        return process.terminationStatus
     }
 }
 
@@ -422,15 +536,21 @@ func snapshot(to path: String, demo: Bool = false) -> Int32 {
 
 // MARK: - App
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NSMenuDelegate {
     private let mainItem = NSTouchBarItem.Identifier("dev.jay.dsh.hud.strip")
     private let trayItem = NSTouchBarItem.Identifier("dev.jay.dsh.hud.tray")
     private var bar: NSTouchBar?
     private var hud: HUDView?
+    private var statusItem: NSStatusItem?
     private var timer: Timer?
     private var presented = false
+    private var lastStamp: Double?
+    private var lastRenderAt = Date.distantPast
+    private var lastPresentAttempt = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installStatusItem()
+
         let touchBar = NSTouchBar()
         touchBar.delegate = self
         touchBar.defaultItemIdentifiers = [mainItem]
@@ -440,13 +560,117 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
 
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self else { return }
-            if !self.presented, let bar = self.bar {
+            let now = Date()
+            // A failed present (no Touch Bar, or the API vanished) is retried
+            // slowly: the old 2 Hz retry bought nothing and woke the CPU.
+            if !self.presented, let bar = self.bar,
+               now.timeIntervalSince(self.lastPresentAttempt) > 5 {
+                self.lastPresentAttempt = now
                 self.presented = presentSystemModal(bar, tray: self.trayItem)
             }
-            self.hud?.render(FeedReader.read())
+            // The feed carries a timestamp; while it stays put, an idle app only
+            // needs a re-render every few seconds to age "离线" correctly.
+            let feed = FeedReader.read()
+            let stamp = feed?.stamp ?? -1
+            if stamp != self.lastStamp || now.timeIntervalSince(self.lastRenderAt) > 5 {
+                self.lastStamp = stamp
+                self.lastRenderAt = now
+                self.hud?.render(feed)
+            }
         }
         timer?.fire()
     }
+
+    // MARK: Menu bar
+
+    private func installStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.image = Self.menuBarIcon()
+        item.button?.toolTip = "DSH Touch Bar \(BuildInfo.version)"
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.delegate = self
+        item.menu = menu
+        statusItem = item
+    }
+
+    /// A template image of the strip itself: the menu bar is the only sign the
+    /// app is alive for people without a Touch Bar.
+    private static func menuBarIcon() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            NSColor.black.setStroke()
+            NSColor.black.setFill()
+            let outline = NSBezierPath(
+                roundedRect: NSRect(x: 1.25, y: 5.25, width: 15.5, height: 7.5),
+                xRadius: 3.75, yRadius: 3.75
+            )
+            outline.lineWidth = 1.4
+            outline.stroke()
+            NSBezierPath(ovalIn: NSRect(x: 4.0, y: 7.4, width: 3.2, height: 3.2)).fill()
+            NSBezierPath(
+                roundedRect: NSRect(x: 9.0, y: 8.1, width: 5.4, height: 1.8),
+                xRadius: 0.9, yRadius: 0.9
+            ).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+
+        let header = NSMenuItem(title: "DSH Touch Bar \(BuildInfo.version)", action: nil, keyEquivalent: "")
+        header.isEnabled = false
+        menu.addItem(header)
+
+        let state = NSMenuItem(
+            title: presented ? "状态：已挂到 Touch Bar" : "状态：未挂上（这台 Mac 有 Touch Bar 吗？）",
+            action: nil, keyEquivalent: ""
+        )
+        state.isEnabled = false
+        menu.addItem(state)
+        menu.addItem(.separator())
+
+        menu.addItem(menuItem("打开 DSH 网页", #selector(openWebUI), "o"))
+        menu.addItem(menuItem("重新挂到 Touch Bar", #selector(showBar), "r"))
+        menu.addItem(.separator())
+
+        let login = menuItem("开机自启", #selector(toggleLaunchAtLogin))
+        login.state = LaunchAtLogin.isEnabled ? .on : .off
+        menu.addItem(login)
+        menu.addItem(menuItem("打开状态文件目录", #selector(revealStateDirectory)))
+        menu.addItem(.separator())
+        menu.addItem(menuItem("退出 DSH Touch Bar", #selector(quit), "q"))
+    }
+
+    private func menuItem(_ title: String, _ action: Selector, _ key: String = "") -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.target = self
+        return item
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        LaunchAtLogin.set(!LaunchAtLogin.isEnabled)
+    }
+
+    @objc private func revealStateDirectory() {
+        let state = FeedReader.fileURL.deletingLastPathComponent()
+        let manager = FileManager.default
+        if manager.fileExists(atPath: state.path) {
+            NSWorkspace.shared.open(state)
+        } else if manager.fileExists(atPath: state.deletingLastPathComponent().path) {
+            NSWorkspace.shared.open(state.deletingLastPathComponent())
+        } else {
+            NSWorkspace.shared.open(manager.homeDirectoryForCurrentUser)
+        }
+    }
+
+    @objc private func quit() {
+        NSApp.terminate(nil)
+    }
+
+    // MARK: Touch Bar
 
     func touchBar(_ touchBar: NSTouchBar, makeItemForIdentifier identifier: NSTouchBarItem.Identifier) -> NSTouchBarItem? {
         if identifier == mainItem {
@@ -466,6 +690,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
 
     @objc func showBar() {
         guard let bar else { return }
+        lastPresentAttempt = Date()
         presented = presentSystemModal(bar, tray: trayItem)
     }
 
@@ -474,13 +699,101 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate {
     }
 }
 
+// MARK: - Doctor
+
+func runtimeArchitecture() -> String {
+    #if arch(arm64)
+    return "arm64"
+    #elseif arch(x86_64)
+    return "x86_64"
+    #else
+    return "unknown"
+    #endif
+}
+
+func systemModalTouchBarAvailable() -> Bool {
+    guard let cls = NSClassFromString("NSTouchBar"), let meta = object_getClass(cls) else { return false }
+    let selector = NSSelectorFromString("presentSystemModalTouchBar:systemTrayItemIdentifier:")
+    return class_getMethodImplementation(meta, selector) != nil
+}
+
+/// Environment report for bug reports; `dsh-touchbar --doctor`.
+func doctor() -> Int32 {
+    var issues = 0
+    func report(_ ok: Bool, _ title: String, _ detail: String = "") {
+        if !ok { issues += 1 }
+        print("\(ok ? "✓" : "✗") \(title)\(detail.isEmpty ? "" : " — \(detail)")")
+    }
+
+    print("DSH Touch Bar \(BuildInfo.version) · \(ProcessInfo.processInfo.operatingSystemVersionString) · \(runtimeArchitecture())")
+    report(Bundle.main.bundleURL.pathExtension == "app", "app bundle", Bundle.main.bundlePath)
+    report(systemModalTouchBarAvailable(), "system-modal Touch Bar API")
+
+    let feedURL = FeedReader.fileURL
+    let attributes = try? FileManager.default.attributesOfItem(atPath: feedURL.path)
+    let modified = attributes?[.modificationDate] as? Date
+    let age = modified.map { Date().timeIntervalSince($0) } ?? .infinity
+    report(age < 15, "status feed", feedURL.path + (modified == nil ? " (missing — is the DSH plugin installed?)" : String(format: " (%.0fs old)", age)))
+
+    if let feed = FeedReader.read() {
+        report(true, "feed content", feed.session?.title ?? "no active session")
+    } else if modified != nil {
+        report(false, "feed content", "unreadable JSON")
+    }
+
+    let lsof = Process()
+    lsof.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
+    lsof.arguments = ["-nP", "-iTCP:\(BeaconServer.port)", "-sTCP:LISTEN"]
+    let pipe = Pipe()
+    lsof.standardOutput = pipe
+    lsof.standardError = FileHandle.nullDevice
+    if (try? lsof.run()) != nil {
+        lsof.waitUntilExit()
+        let output = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        report(!output.isEmpty, "beacon port \(BeaconServer.port)", output.isEmpty ? "nobody listening — the app is not running" : "listening")
+    }
+
+    report(LaunchAtLogin.isEnabled, "launch at login", LaunchAtLogin.agentURL.path)
+    print("  web URL: \(AppConfig.webURL.absoluteString)")
+    print(issues == 0 ? "no problems found" : "\(issues) problem(s) above")
+    return 0
+}
+
 // MARK: - Entry point
+
+let usage = """
+DSH Touch Bar \(BuildInfo.version) — a Touch Bar HUD for DeepSeek Harness.
+
+Usage:
+  dsh-touchbar                          run the app
+  dsh-touchbar --doctor                 print an environment report
+  dsh-touchbar --snapshot <path> [--demo]
+                                        render the strip to a PNG
+  dsh-touchbar --set-launch-at-login on|off
+  dsh-touchbar --version | --help
+
+See https://github.com/Sumtudou/dsh-touchbar
+"""
 
 _ = NSApplication.shared
 
 let arguments = CommandLine.arguments
+if arguments.contains("--version") {
+    print("DSH Touch Bar \(BuildInfo.version)")
+    exit(0)
+}
+if arguments.contains("--help") || arguments.contains("-h") {
+    print(usage)
+    exit(0)
+}
+if arguments.contains("--doctor") {
+    exit(doctor())
+}
 if let index = arguments.firstIndex(of: "--snapshot"), index + 1 < arguments.count {
     exit(snapshot(to: arguments[index + 1], demo: arguments.contains("--demo")))
+}
+if let index = arguments.firstIndex(of: "--set-launch-at-login"), index + 1 < arguments.count {
+    exit(LaunchAtLogin.set(arguments[index + 1] == "on") ? 0 : 1)
 }
 
 let app = NSApplication.shared
