@@ -85,6 +85,25 @@ with the Developer ID identity, then `notarytool submit --wait` and
 `stapler staple` — and `scripts/install.sh` no longer needs to clear quarantine.
 Until then, the installer clears the flag and the README says so.
 
+## GitHub Pages
+
+`gh-pages` serves two things:
+
+- `/` — the landing page from `site/index.html`, with `site/assets/` copied to
+  `assets/` and `plugin/icon.svg` as the favicon;
+- `/market/index.json` — the plugin market index.
+
+The branch is deployed output, so do not edit it by hand. Change `site/` or
+`market/` on `main`, then publish:
+
+```sh
+./scripts/sync-pages.sh
+```
+
+It copies the files into a temporary worktree of `origin/gh-pages`, commits,
+and pushes. Allow a minute for the Pages build, then check
+<https://sumtudou.github.io/dsh-touchbar/> and the index URL.
+
 ## Repository metadata
 
 Not part of the tag, but part of being found: the GitHub **About** panel should

@@ -142,7 +142,7 @@ defaults read com.apple.touchbar.agent
 
 以后发了 npm（`cd plugin && npm publish`），把索引里的 `source` 换成 `{"type": "npm"}` 就能改成 npm 源。想进官方目录则需要给 DSH 仓库提 PR。
 
-改了插件代码要同步更新索引：把 `market/index.json` 里 `versions[0].source.commit` 换成新提交的 SHA，再把 `market/` 和 `plugin/icon.svg` 同步到 `gh-pages` 分支。完整流程见 [docs/RELEASING.md](docs/RELEASING.md)。
+改了插件代码要同步更新索引：把 `market/index.json` 里 `versions[0].source.commit` 换成新提交的 SHA，再跑 `./scripts/sync-pages.sh` 把索引（以及 <https://sumtudou.github.io/dsh-touchbar/> 这个落地页）发布到 `gh-pages`。完整流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
 ## 开发
 

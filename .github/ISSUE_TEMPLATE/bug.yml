@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in the strip, the app, or the installer is not working
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. The `--doctor` output answers most of the
+        diagnostic questions in one go:
+
+        ```sh
+        "/Applications/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --doctor
+        ```
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: --doctor output
+      description: Paste the whole block. It contains no keys, only paths and versions.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you expected, what you saw instead, and how to reproduce it.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: DSH Touch Bar version
+      placeholder: 0.3.0 (from `dsh-touchbar --version`)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: chip
+    attributes:
+      label: Mac
+      options:
+        - Apple Silicon with Touch Bar (MacBookPro17,1 / 18,x)
+        - Intel with Touch Bar (MacBookPro13,x / 14,x / 15,x / 16,x)
+        - No Touch Bar
+    validations:
+      required: true
+
+  - type: input
+    id: install
+    attributes:
+      label: How it was installed
+      placeholder: scripts/install.sh, manual zip, built from source
+    validations:
+      required: true

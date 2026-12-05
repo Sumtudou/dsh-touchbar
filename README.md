@@ -142,7 +142,7 @@ This repository ships a format-1 index at `market/index.json` whose install sour
 
 After publishing to npm (`cd plugin && npm publish`), switch the index entry's `source` to `{"type": "npm"}`. Reaching the official catalog means a PR to the DSH repository.
 
-When the plugin changes, point `versions[0].source.commit` at the new SHA and sync `market/` plus `plugin/icon.svg` to the `gh-pages` branch. See [docs/RELEASING.md](docs/RELEASING.md).
+When the plugin changes, point `versions[0].source.commit` at the new SHA and run `./scripts/sync-pages.sh` to publish the index (and the landing page at <https://sumtudou.github.io/dsh-touchbar/>) to `gh-pages`. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Development
 
