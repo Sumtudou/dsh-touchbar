@@ -53,10 +53,7 @@
           "version": "0.3.0",
           "publishTimestamp": 1796482047,
           "source": {
-            "type": "git",
-            "url": "https://github.com/Sumtudou/dsh-touchbar",
-            "commit": "2c44c4f13964af972ddd8dfd4dfb97e4b24658a2",
-            "path": "plugin"
+            "type": "npm"
           },
           "engines": {
             "dsh": ">=0.2.2"
