@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build universal app
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show version
+        run: echo "VERSION=$(cat VERSION)"
+
+      - name: Check plugin JavaScript
+        run: |
+          for file in plugin/index.js plugin/client.js; do
+            node --check "$file"
+          done
+          node -e "JSON.parse(require('fs').readFileSync('market/index.json', 'utf8'))"
+
+      - name: Build (universal) and package
+        run: ./app/build.sh --dist
+
+      - name: Verify architectures
+        run: |
+          bin="app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar"
+          arclo=$(lipo -archs "$bin")
+          echo "$arclo"
+          case "$arclo" in *arm64*) ;; *) echo "::error::arm64 slice missing"; exit 1 ;; esac
+          case "$arclo" in *x86_64*) ;; *) echo "::error::x86_64 slice missing"; exit 1 ;; esac
+          lipo -info "$bin"
+
+      - name: Smoke test CLI
+        run: |
+          bin="app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar"
+          "$bin" --version
+          "$bin" --snapshot /tmp/hud.png --demo
+          "$bin" --doctor || true
+          file /tmp/hud.png
+
+      - name: Verify checksum
+        run: |
+          cd dist
+          shasum -a 256 -c DSH-TouchBar-*-universal.zip.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hud-preview
+          path: /tmp/hud.png
+          if-no-files-found: error

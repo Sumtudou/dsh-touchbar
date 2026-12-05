@@ -1,0 +1,75 @@
+name: Release
+
+# Pushing a tag like v0.3.0 builds the universal app and publishes it as a
+# GitHub Release, so `scripts/install.sh` has something to download.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches VERSION
+        run: |
+          version="$(cat VERSION)"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match VERSION (v$version)"
+            exit 1
+          fi
+
+      - name: Read version
+        run: echo "VERSION=$(cat VERSION)" >> "$GITHUB_ENV"
+
+      - name: Build (universal) and package
+        run: ./app/build.sh --dist
+
+      - name: Verify the artifact
+        run: |
+          bin="app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar"
+          lipo -archs "$bin"
+          "$bin" --version
+          cd dist
+          shasum -a 256 -c DSH-TouchBar-*-universal.zip.sha256
+          unzip -l DSH-TouchBar-*-universal.zip | head -20
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: DSH Touch Bar ${{ github.ref_name }}
+          generate_release_notes: false
+          body: |
+            Universal build (Apple Silicon + Intel), macOS 12 or newer.
+            Ad-hoc signed, so install it with the script rather than by dragging
+            the bundle out of a browser download: this clears quarantine for you.
+
+            ```sh
+            curl -fsSL https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/scripts/install.sh | bash
+            ```
+
+            Or pin this release:
+
+            ```sh
+            curl -fsSL https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/scripts/install.sh | bash -s -- --version ${{ github.ref_name }}
+            ```
+
+            Manual download: `DSH-TouchBar-${{ env.VERSION }}-universal.zip`.
+            Unzip into `/Applications`, then clear quarantine:
+
+            ```sh
+            xattr -dr com.apple.quarantine "/Applications/DSH Touch Bar.app"
+            ```
+
+            The **DSH plugin** is a separate install: add
+            `https://sumtudou.github.io/dsh-touchbar/market/index.json` as a market
+            index in the DSH Web UI, then install “Session HUD”.
+          files: |
+            dist/DSH-TouchBar-*-universal.zip
+            dist/DSH-TouchBar-*-universal.zip.sha256
+          fail_on_unmatched_files: true
