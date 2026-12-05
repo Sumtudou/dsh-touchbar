@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Source for site/assets/social.png (1200×630 link preview).
+     Render: Google Chrome --headless=new --window-size=1200,630 \
+       --screenshot=site/assets/social.png site/_social.html -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(900px 460px at 50% -120px, rgba(77, 107, 254, .28), transparent 70%),
+      #0a0c12;
+    color: #e8eaf2;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
+    padding: 64px 72px;
+    display: flex; flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+  }
+  .top { display: flex; align-items: center; gap: 28px; }
+  .top img { width: 108px; height: 108px; border-radius: 26px; }
+  h1 { font-size: 64px; letter-spacing: -.02em; font-weight: 700; }
+  .lead { font-size: 27px; color: #9aa2b8; margin-top: 6px; }
+  .shot {
+    margin-top: 56px; padding: 30px 34px; border-radius: 22px;
+    background: linear-gradient(180deg, #161a27, #0d1017);
+    border: 1px solid #232838;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, .5);
+  }
+  .shot img { display: block; width: 100%; height: auto; }
+  .feats {
+    margin-top: 26px; color: #8b93ab; font-size: 23px; letter-spacing: .01em;
+  }
+  .foot {
+    margin-top: auto; display: flex; justify-content: space-between; align-items: center;
+    color: #6f7890; font-size: 22px;
+  }
+  .tag {
+    padding: 8px 18px; border-radius: 999px; color: #cfd6ea;
+    background: linear-gradient(135deg, rgba(77,107,254,.25), rgba(139,92,246,.25));
+    border: 1px solid #2b3350;
+  }
+</style>
+</head>
+<body>
+  <div class="top">
+    <img src="plugin/icon.svg" alt="">
+    <div>
+      <h1>DSH Touch Bar</h1>
+      <div class="lead">DeepSeek Harness 会话状态、花费和余额，常驻在 Touch Bar 上。</div>
+    </div>
+  </div>
+  <div class="shot">
+    <img src="assets/hud@2x.png" alt="">
+  </div>
+  <div class="feats">会话名 · 状态 · ↑ 计费输入 ↓ 输出 · 本会话花费 · 上一步花费 · 余额 · 跟随当前会话</div>
+  <div class="foot">
+    <span>github.com/Sumtudou/dsh-touchbar</span>
+    <span class="tag">macOS 12+ · 通用二进制</span>
+  </div>
+</body>
+</html>
