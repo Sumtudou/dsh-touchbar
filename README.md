@@ -1,5 +1,9 @@
 # DSH Touch Bar
 
+[![Release](https://img.shields.io/github/v/release/Sumtudou/dsh-touchbar?sort=semver)](https://github.com/Sumtudou/dsh-touchbar/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Platform: macOS 12+](https://img.shields.io/badge/platform-macOS%2012%2B-lightgrey.svg)](#requirements)
+
 Put the live status of your [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) session on the Touch Bar of a MacBook Pro.
 
 A persistent strip that always shows:
@@ -13,6 +17,39 @@ A persistent strip that always shows:
 - **Follows the Session you are viewing**: switch tabs and the title and spend change with it
 
 ![DSH Touch Bar](docs/hud@2x.png)
+
+## Quick start
+
+Two pieces: a DSH plugin that publishes the state, and a small Mac app that draws it. Install the app first.
+
+**1. The app** — prebuilt universal binary (Apple Silicon + Intel), no Xcode:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/scripts/install.sh | bash
+```
+
+The script downloads the latest [release](https://github.com/Sumtudou/dsh-touchbar/releases/latest), verifies its SHA-256, installs to `/Applications` (or `~/Applications` when that is not writable), clears the quarantine flag, and launches the app. Add `--launch-at-login` to start it at login:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/scripts/install.sh | bash -s -- --launch-at-login
+```
+
+Prefer to do it by hand? Download `DSH-TouchBar-<version>-universal.zip` from Releases, move `DSH Touch Bar.app` into `/Applications`, then run `xattr -dr com.apple.quarantine "/Applications/DSH Touch Bar.app"` — the bundle is ad-hoc signed, not notarized, so Gatekeeper needs that on first launch.
+
+**2. The plugin** — DSH Web UI → **Plugins** → **Discover** → **Add index source** → enter `https://sumtudou.github.io/dsh-touchbar/market/index.json` → install **Session HUD**.
+
+No plugin market? See [DSH plugin market](#dsh-plugin-market) for the manual route.
+
+A **DSH icon appears in the menu bar**: strip status, open the Web UI, re-present the strip, launch at login, quit. Quitting used to require `killall` — now it is a menu item. If something looks broken, `"/Applications/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --doctor` prints an environment report (feed freshness, beacon port, Touch Bar API, login item) that is useful in an issue.
+
+## Requirements
+
+- A MacBook Pro **with a Touch Bar** (2016–2019 models; the Touch Bar must not be pinned to F1–F12).
+- **macOS 12 Monterey or newer.**
+- **DSH 0.2.2 or newer** (the plugin declares `engines.dsh`).
+- The app itself needs no Xcode when installed from a release.
+
+Tested on a MacBookPro17,1 (M1, macOS 14). The Intel slice builds and runs, but has not been tested on Intel Touch Bar hardware — reports welcome.
 
 ## How it works
 
@@ -29,34 +66,34 @@ The Host only sees live agents; it cannot tell which Session you are looking at.
 
 The “always visible over every app” behaviour comes from a **system modal touch bar**. That API exists at runtime but not in the public SDK, so the app calls it through the Objective-C runtime.
 
-## Install
-
-### 1. The DSH plugin
-
-In the DSH Web UI: **Plugins** → **Add plugin** → pick the `plugin/` directory of this repository → confirm.
-
-Or call the plugin manager with `install_bundle` pointed at the absolute path of `plugin/`.
-
-> The plugin manager installs with `pnpm`. If the DSH process PATH lacks `node`/`pnpm` (common when DSH is launched from a GUI or LaunchAgent), installation fails with `spawn pnpm ENOENT`. Either put `pnpm` on the DSH process PATH or set `pnpmCommand` for the `plugin-manager` row in the profile's `cordis.patch.yml` to an absolute-path pnpm shim.
-
-### 2. The Touch Bar app
+## Install from source
 
 ```sh
-./app/build.sh
+./app/build.sh            # universal: arm64 + x86_64
 open "app/DSH Touch Bar.app"
 ```
 
-Requires Xcode command-line tools (`swiftc`). The app is ad-hoc signed, reads one local JSON file, and never touches the network.
+Requires Xcode command-line tools (`swiftc`). `ARCHS=arm64 ./app/build.sh` builds one slice for faster iteration; `./app/build.sh --dist` also writes `dist/DSH-TouchBar-<version>-universal.zip` and its SHA-256.
 
-### 3. If the Touch Bar still shows F1–F12
+For the plugin, either add the market index above or, in the DSH Web UI, **Plugins** → **Add plugin** → pick this repository's `plugin/` directory.
 
-macOS can force function keys for a single app. Check:
+> The plugin manager installs with `pnpm`. If the DSH process PATH lacks `node`/`pnpm` (common when DSH is launched from a GUI or LaunchAgent), installation fails with `spawn pnpm ENOENT`. Either put `pnpm` on the DSH process PATH or set `pnpmCommand` for the `plugin-manager` row in the profile's `cordis.patch.yml` to an absolute-path pnpm shim.
+
+## Troubleshooting
+
+**The Touch Bar shows F1–F12 instead.** macOS can force function keys for a single app. Check:
 
 ```sh
 defaults read com.apple.touchbar.agent
 ```
 
 If `PresentationModePerApp` lists an app you use (for example `com.google.Chrome` = functionKeys), that app is pinned to function-keys mode. Fix it in **System Settings → Keyboard → Keyboard Shortcuts… → Function Keys → select the app → “−” → Done**. Editing `defaults` may not take effect immediately: `TouchBarServer` is a root daemon and caches the mode, so the settings UI is the reliable route.
+
+**The strip says “等待状态文件”.** The plugin is not publishing. Check that it is installed and enabled, then run `--doctor`: it reports whether `~/.dsh/state/session-hud.json` exists and how old it is.
+
+**Nothing in the menu bar.** `open -a "DSH Touch Bar"` to launch it; macOS only shows the icon while the app runs. Use the menu's **重新挂到 Touch Bar** if the strip disappeared after a display change.
+
+**Session following does not work.** Chrome/Safari may ask for Local Network Access once; allow it. Everything else keeps working if you decline.
 
 ## Pricing
 
@@ -80,30 +117,13 @@ Every `assistant/message` usage record is priced at the window that applied when
 - The browser may ask for Local Network Access once (Chrome); allowing it is what enables session following. Declining keeps everything else working.
 - Cold Sessions carry no per-message timestamps, so their spend is estimated at the current rate.
 - Holidays are priced as ordinary weekdays.
-
-## Development
-
-After editing `app/Sources/main.swift`, inspect the layout without staring at the hardware:
-
-```sh
-./app/build.sh
-"app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --snapshot /tmp/hud.png
-```
-
-`--snapshot` renders the same strip offscreen to a PNG (860×30 pt at 2x).
-
-## Roadmap
-
-- Multiple sessions side by side (like GPT / Claude in the reference photo)
-- Approve or reject directly from the Touch Bar
-- A Control Strip entry that toggles the strip
-- Launch at login (LaunchAgent)
-- Price-rate hints when the model or window changes
+- The release is ad-hoc signed, not notarized (that needs a paid Developer ID). `scripts/install.sh` clears quarantine; a browser download needs the `xattr` line above.
 
 ## Configuration
 
 - **Tap destination**: `DSH_WEB_URL`, then `~/.dsh/state/touchbar.json` (`{"webUrl": "https://your-host/"}`), then `http://127.0.0.1:8123/`.
 - **Status file**: the plugin always writes `~/.dsh/state/session-hud.json`; the app reads the same path.
+- **Launch at login**: menu bar → **开机自启**, or `dsh-touchbar --set-launch-at-login on|off`. It writes `~/Library/LaunchAgents/dev.jay.dsh-touchbar.plist`; if you move the app, toggle it again.
 
 ## Privacy
 
@@ -122,7 +142,7 @@ This repository ships a format-1 index at `market/index.json` whose install sour
 
 After publishing to npm (`cd plugin && npm publish`), switch the index entry's `source` to `{"type": "npm"}`. Reaching the official catalog means a PR to the DSH repository.
 
-When the plugin changes, point `versions[0].source.commit` at the new SHA and sync `market/` plus `plugin/icon.svg` to the `gh-pages` branch.
+When the plugin changes, point `versions[0].source.commit` at the new SHA and sync `market/` plus `plugin/icon.svg` to the `gh-pages` branch. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Development
 
@@ -133,6 +153,16 @@ After editing `app/Sources/main.swift`, inspect the layout without staring at th
 "app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --snapshot /tmp/hud.png           # live data
 "app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --snapshot /tmp/hud.png --demo    # demo data (the repository screenshot)
 ```
+
+`--snapshot` renders the same strip offscreen to a PNG (860×30 pt at 2x). `--doctor` prints the environment report, and `scripts/make-icon.swift` regenerates the app icon from the same artwork as `plugin/icon.svg`.
+
+## Roadmap
+
+- Multiple sessions side by side (like GPT / Claude in the reference photo)
+- Approve or reject directly from the Touch Bar
+- A Control Strip entry that toggles the strip
+- Price-rate hints when the model or window changes
+- Developer ID signing + notarization, once the certificate exists
 
 ## License
 
