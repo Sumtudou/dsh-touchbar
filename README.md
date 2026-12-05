@@ -16,7 +16,9 @@ A persistent strip that always shows:
 - Tap the strip to open the DSH Web UI
 - **Follows the Session you are viewing**: switch tabs and the title and spend change with it
 
-![DSH Touch Bar](docs/hud@2x.png)
+![DSH Touch Bar](docs/demo.gif)
+
+*Demo data. Switch Sessions and the strip follows: title, status, spend, and balance.*
 
 ## Quick start
 
@@ -123,7 +125,8 @@ Every `assistant/message` usage record is priced at the window that applied when
 
 - **Tap destination**: `DSH_WEB_URL`, then `~/.dsh/state/touchbar.json` (`{"webUrl": "https://your-host/"}`), then `http://127.0.0.1:8123/`.
 - **Status file**: the plugin always writes `~/.dsh/state/session-hud.json`; the app reads the same path.
-- **Launch at login**: menu bar → **开机自启**, or `dsh-touchbar --set-launch-at-login on|off`. It writes `~/Library/LaunchAgents/dev.jay.dsh-touchbar.plist`; if you move the app, toggle it again.
+- **UI language**: follows the system language — Chinese or English. Override with `DSH_TOUCHBAR_LANG=zh` or `DSH_TOUCHBAR_LANG=en`.
+- **Launch at login**: menu bar → **Launch at login**, or `dsh-touchbar --set-launch-at-login on|off`. It writes `~/Library/LaunchAgents/dev.jay.dsh-touchbar.plist`; if you move the app, toggle it again.
 
 ## Privacy
 
@@ -154,7 +157,7 @@ After editing `app/Sources/main.swift`, inspect the layout without staring at th
 "app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --snapshot /tmp/hud.png --demo    # demo data (the repository screenshot)
 ```
 
-`--snapshot` renders the same strip offscreen to a PNG (860×30 pt at 2x). `--doctor` prints the environment report, and `scripts/make-icon.swift` regenerates the app icon from the same artwork as `plugin/icon.svg`.
+`--snapshot` renders the same strip offscreen to a PNG (860×30 pt at 2x). `--doctor` prints the environment report, `scripts/make-demo.sh en|zh` re-renders the README animation from the same HUD view (`--record <dir>` writes the frames), and `scripts/make-icon.swift` regenerates the app icon from the same artwork as `plugin/icon.svg`.
 
 ## Roadmap
 

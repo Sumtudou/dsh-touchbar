@@ -30,6 +30,24 @@ enum BuildInfo {
     }()
 }
 
+// MARK: - Localization
+
+/// Two languages, chosen from the system preference the first time the process
+/// reads it. `DSH_TOUCHBAR_LANG=zh|en` forces one for screenshots and tests.
+enum L10n {
+    static let isChinese: Bool = {
+        if let override = ProcessInfo.processInfo.environment["DSH_TOUCHBAR_LANG"]?.lowercased(),
+           override.isEmpty == false {
+            return override.hasPrefix("zh")
+        }
+        return (Locale.preferredLanguages.first ?? "en").lowercased().hasPrefix("zh")
+    }()
+
+    static func t(_ chinese: String, _ english: String) -> String {
+        isChinese ? chinese : english
+    }
+}
+
 // MARK: - Private API bridge
 
 /// Calls `+[NSTouchBar presentSystemModalTouchBar:systemTrayItemIdentifier:]`.
@@ -437,13 +455,13 @@ final class HUDView: NSView {
     private func balanceText(_ balance: Balance?) -> String {
         guard let balance else { return "" }
         let symbol = balance.currency == "CNY" ? "¥" : "$"
-        return "余额 " + money(balance.total, symbol: symbol)
+        return L10n.t("余额 ", "Balance ") + money(balance.total, symbol: symbol)
     }
 
     func render(_ feed: Feed?) {
         guard let feed else {
             titleLabel.stringValue = "DSH"
-            statusLabel.stringValue = "等待状态文件"
+            statusLabel.stringValue = L10n.t("等待状态文件", "Waiting for status")
             statusLabel.textColor = NSColor(white: 0.55, alpha: 1)
             tokenLabel.stringValue = ""
             costLabel.stringValue = ""
@@ -456,8 +474,8 @@ final class HUDView: NSView {
         balanceLabel.stringValue = balanceText(feed.balance)
         let stale = Date().timeIntervalSince1970 * 1000 - feed.stamp > 12_000
         guard let session = feed.session else {
-            titleLabel.stringValue = "无活跃会话"
-            statusLabel.stringValue = stale ? "离线" : "待命"
+            titleLabel.stringValue = L10n.t("无活跃会话", "No active session")
+            statusLabel.stringValue = stale ? L10n.t("离线", "Offline") : L10n.t("待命", "Idle")
             statusLabel.textColor = NSColor(white: 0.55, alpha: 1)
             tokenLabel.stringValue = ""
             costLabel.stringValue = ""
@@ -467,17 +485,17 @@ final class HUDView: NSView {
             return
         }
 
-        titleLabel.stringValue = session.title ?? "未命名会话"
+        titleLabel.stringValue = session.title ?? L10n.t("未命名会话", "Untitled session")
         if session.waiting {
-            statusLabel.stringValue = "等你审批"
+            statusLabel.stringValue = L10n.t("等你审批", "Approval needed")
             statusLabel.textColor = NSColor.systemOrange
             dot.layer?.backgroundColor = NSColor.systemOrange.cgColor
         } else if session.running {
-            statusLabel.stringValue = "思考中"
+            statusLabel.stringValue = L10n.t("思考中", "Thinking")
             statusLabel.textColor = NSColor(white: 0.72, alpha: 1)
             dot.layer?.backgroundColor = NSColor.systemBlue.cgColor
         } else {
-            statusLabel.stringValue = stale ? "离线" : "待命"
+            statusLabel.stringValue = stale ? L10n.t("离线", "Offline") : L10n.t("待命", "Idle")
             statusLabel.textColor = NSColor(white: 0.55, alpha: 1)
             dot.layer?.backgroundColor = NSColor.systemGreen.cgColor
         }
@@ -486,7 +504,7 @@ final class HUDView: NSView {
         tokenLabel.stringValue = "↑\(compactTokens(billed)) ↓\(compactTokens(session.tokens.output))"
         costLabel.stringValue = session.cost.map { money($0) } ?? "—"
         costLabel.isHidden = session.cost == nil
-        lastLabel.stringValue = session.last.map { "上步 " + money($0.cost) } ?? ""
+        lastLabel.stringValue = session.last.map { L10n.t("上步 ", "prev ") + money($0.cost) } ?? ""
     }
 }
 
@@ -510,15 +528,15 @@ func demoFeed() -> Feed {
     )
 }
 
-/// Render the HUD offscreen to a PNG so the layout can be inspected without
+/// Render one feed offscreen to a PNG so the layout can be inspected without
 /// looking at the hardware Touch Bar.
-func snapshot(to path: String, demo: Bool = false) -> Int32 {
+func render(_ feed: Feed?, to path: String) -> Int32 {
     let size = NSSize(width: 860, height: 30)
     let container = NSView(frame: NSRect(origin: .zero, size: size))
     container.wantsLayer = true
     container.layer?.backgroundColor = NSColor.black.cgColor
     let view = HUDView(frame: NSRect(origin: .zero, size: size))
-    view.render(demo ? demoFeed() : FeedReader.read())
+    view.render(feed)
     container.addSubview(view)
     let window = NSWindow(contentRect: container.frame, styleMask: .borderless, backing: .buffered, defer: false)
     window.contentView = container
@@ -532,6 +550,87 @@ func snapshot(to path: String, demo: Bool = false) -> Int32 {
     } catch {
         return 1
     }
+}
+
+func snapshot(to path: String, demo: Bool = false) -> Int32 {
+    render(demo ? demoFeed() : FeedReader.read(), to: path)
+}
+
+/// A scripted feed for the README animation: the strip follows one Session,
+/// the user switches tabs, an approval lands, and the Session goes idle.
+/// Synthetic by design — a real Session's title is nobody else's business.
+func demoTimeline(at time: Double) -> Feed {
+    let switchAt = 4.6
+    let approvalAt = 7.2
+    let approvalDone = 9.0
+    let idleAt = 10.6
+
+    func ramp(_ from: Double, _ to: Double) -> Double {
+        guard to > from else { return 1 }
+        return min(max((time - from) / (to - from), 0), 1)
+    }
+
+    let session: SessionFeed
+    if time < switchAt {
+        let progress = ramp(0, switchAt)
+        session = SessionFeed(
+            title: "Refactor the payment service",
+            running: true,
+            waiting: false,
+            model: "deepseek-flash",
+            rate: "peak",
+            tokens: Tokens(
+                input: 41_200 + Int(3_600 * progress),
+                output: 118_400 + Int(2_100 * progress),
+                cacheRead: 9_800_000 + Int(120_000 * progress),
+                cacheWrite: 0
+            ),
+            cost: 1.80 + 0.06 * progress,
+            last: LastStep(cost: 0.0092, time: 0)
+        )
+    } else {
+        let waiting = time >= approvalAt && time < approvalDone
+        let running = !waiting && time < idleAt
+        let progress = ramp(switchAt, idleAt)
+        session = SessionFeed(
+            title: "Review the release checklist",
+            running: running || waiting,
+            waiting: waiting,
+            model: "deepseek-flash",
+            rate: "peak",
+            tokens: Tokens(
+                input: 12_400 + Int(5_200 * progress),
+                output: 31_200 + Int(4_800 * progress),
+                cacheRead: 1_200_000 + Int(260_000 * progress),
+                cacheWrite: 0
+            ),
+            cost: 0.09 + 0.03 * progress,
+            last: LastStep(cost: 0.0041, time: 0)
+        )
+    }
+
+    return Feed(
+        stamp: Date().timeIntervalSince1970 * 1000,
+        session: session,
+        balance: Balance(currency: "CNY", total: 120.00, available: true)
+    )
+}
+
+/// Write the demo animation as numbered PNG frames; scripts/make-demo.sh turns
+/// them into docs/demo.gif.
+func recordDemo(to directory: String, fps: Double = 8, seconds: Double = 12) -> Int32 {
+    do {
+        try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+    } catch {
+        return 1
+    }
+    let count = Int(seconds * fps)
+    for index in 0..<count {
+        let frame = (directory as NSString).appendingPathComponent(String(format: "frame-%03d.png", index))
+        let feed = demoTimeline(at: Double(index) / fps)
+        if render(feed, to: frame) != 0 { return 1 }
+    }
+    return 0
 }
 
 // MARK: - App
@@ -625,23 +724,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSTouchBarDelegate, NS
         menu.addItem(header)
 
         let state = NSMenuItem(
-            title: presented ? "状态：已挂到 Touch Bar" : "状态：未挂上（这台 Mac 有 Touch Bar 吗？）",
+            title: presented
+                ? L10n.t("状态：已挂到 Touch Bar", "Status: on the Touch Bar")
+                : L10n.t("状态：未挂上（这台 Mac 有 Touch Bar 吗？）", "Status: not attached (any Touch Bar here?)"),
             action: nil, keyEquivalent: ""
         )
         state.isEnabled = false
         menu.addItem(state)
         menu.addItem(.separator())
 
-        menu.addItem(menuItem("打开 DSH 网页", #selector(openWebUI), "o"))
-        menu.addItem(menuItem("重新挂到 Touch Bar", #selector(showBar), "r"))
+        menu.addItem(menuItem(L10n.t("打开 DSH 网页", "Open DSH Web UI"), #selector(openWebUI), "o"))
+        menu.addItem(menuItem(L10n.t("重新挂到 Touch Bar", "Re-attach Touch Bar"), #selector(showBar), "r"))
         menu.addItem(.separator())
 
-        let login = menuItem("开机自启", #selector(toggleLaunchAtLogin))
+        let login = menuItem(L10n.t("开机自启", "Launch at login"), #selector(toggleLaunchAtLogin))
         login.state = LaunchAtLogin.isEnabled ? .on : .off
         menu.addItem(login)
-        menu.addItem(menuItem("打开状态文件目录", #selector(revealStateDirectory)))
+        menu.addItem(menuItem(L10n.t("打开状态文件目录", "Reveal status folder"), #selector(revealStateDirectory)))
         menu.addItem(.separator())
-        menu.addItem(menuItem("退出 DSH Touch Bar", #selector(quit), "q"))
+        menu.addItem(menuItem(L10n.t("退出 DSH Touch Bar", "Quit DSH Touch Bar"), #selector(quit), "q"))
     }
 
     private func menuItem(_ title: String, _ action: Selector, _ key: String = "") -> NSMenuItem {
@@ -769,6 +870,7 @@ Usage:
   dsh-touchbar --doctor                 print an environment report
   dsh-touchbar --snapshot <path> [--demo]
                                         render the strip to a PNG
+  dsh-touchbar --record <dir>           write demo frames for docs/demo.gif
   dsh-touchbar --set-launch-at-login on|off
   dsh-touchbar --version | --help
 
@@ -791,6 +893,9 @@ if arguments.contains("--doctor") {
 }
 if let index = arguments.firstIndex(of: "--snapshot"), index + 1 < arguments.count {
     exit(snapshot(to: arguments[index + 1], demo: arguments.contains("--demo")))
+}
+if let index = arguments.firstIndex(of: "--record"), index + 1 < arguments.count {
+    exit(recordDemo(to: arguments[index + 1]))
 }
 if let index = arguments.firstIndex(of: "--set-launch-at-login"), index + 1 < arguments.count {
     exit(LaunchAtLogin.set(arguments[index + 1] == "on") ? 0 : 1)

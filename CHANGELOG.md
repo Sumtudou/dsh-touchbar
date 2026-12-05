@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.1 — 2026-12-05
+
+### Added
+
+- The interface follows the system language: Chinese or English. Menus, strip
+  status, the balance label and the previous-step label are localized;
+  `DSH_TOUCHBAR_LANG=zh|en` forces one for screenshots or an unsupported locale.
+- `docs/demo.gif` and `docs/demo.zh.gif`: the README animation, rendered from the
+  app's own HUD view (`--record <dir>` plus `scripts/make-demo.sh`), showing the
+  strip following a Session switch, an approval, and idle. The landing page uses
+  the Chinese cut.
+
+## 0.3.0 — 2026-12-05
 ## 0.3.0 — 2026-12-05
 
 First downloadable release: the app ships as a prebuilt universal bundle, so

@@ -16,7 +16,9 @@
 - 点整条 → 打开 DSH 网页版
 - **跟着你正在看的会话走**：切到隔壁会话，标题和花费立刻跟着换
 
-![DSH Touch Bar](docs/hud@2x.png)
+![DSH Touch Bar](docs/demo.zh.gif)
+
+*演示数据。切到另一个会话，状态栏就跟着换：标题、状态、花费、余额。*
 
 ## 快速开始
 
@@ -123,6 +125,7 @@ defaults read com.apple.touchbar.agent
 
 - **点击跳转地址**：读环境变量 `DSH_WEB_URL`，其次 `~/.dsh/state/touchbar.json`（`{"webUrl": "https://your-host/"}`），都没有就打开 `http://127.0.0.1:8123/`。
 - **状态文件**：插件固定写 `~/.dsh/state/session-hud.json`（App 读同一个文件）。
+- **界面语言**：跟随系统语言（中文 / 英文），可用 `DSH_TOUCHBAR_LANG=zh` 或 `DSH_TOUCHBAR_LANG=en` 覆盖。
 - **开机自启**：菜单栏 → 开机自启，或 `dsh-touchbar --set-launch-at-login on|off`。它会写 `~/Library/LaunchAgents/dev.jay.dsh-touchbar.plist`；App 挪了位置就再切一次。
 
 ## 隐私
@@ -154,7 +157,7 @@ defaults read com.apple.touchbar.agent
 "app/DSH Touch Bar.app/Contents/MacOS/dsh-touchbar" --snapshot /tmp/hud.png --demo    # 演示数据（仓库截图就是它）
 ```
 
-`--snapshot` 会把同一条状态栏离屏渲染成 PNG（860×30 pt，2x）；`--doctor` 打印环境报告；`scripts/make-icon.swift` 用和 `plugin/icon.svg` 同一套图形重新生成 App 图标。
+`--snapshot` 会把同一条状态栏离屏渲染成 PNG（860×30 pt，2x）；`--doctor` 打印环境报告；`scripts/make-demo.sh en|zh` 用同一个 HUD 视图重新生成 README 里的动画（`--record <dir>` 只出帧）；`scripts/make-icon.swift` 用和 `plugin/icon.svg` 同一套图形重新生成 App 图标。
 
 ## Roadmap
 
