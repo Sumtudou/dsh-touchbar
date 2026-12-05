@@ -22,7 +22,7 @@
   },
   "plugins": [
     {
-      "name": "dsh-session-hud",
+      "name": "dsh-touchbar",
       "title": {
         "en": "Session HUD (Touch Bar)",
         "zh": "会话状态栏（Touch Bar）"
@@ -50,12 +50,12 @@
       },
       "versions": [
         {
-          "version": "0.2.0",
-          "publishTimestamp": 1796056055,
+          "version": "0.3.0",
+          "publishTimestamp": 1796482047,
           "source": {
             "type": "git",
             "url": "https://github.com/Sumtudou/dsh-touchbar",
-            "commit": "b72aa44cad07218f2474622d28b195a2159a0209",
+            "commit": "2c44c4f13964af972ddd8dfd4dfb97e4b24658a2",
             "path": "plugin"
           },
           "engines": {
