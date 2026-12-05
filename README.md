@@ -137,15 +137,13 @@ Every `assistant/message` usage record is priced at the window that applied when
 
 ## DSH plugin market
 
-This repository ships a format-1 index at `market/index.json` whose install source is this Git repository, so nothing has to be published to npm first.
+This repository ships a format-1 index at `market/index.json`; it installs [`dsh-touchbar`](https://www.npmjs.com/package/dsh-touchbar) from npm.
 
 1. DSH Web UI → **Plugins** → **Discover** → **Add index source**;
 2. Enter `https://sumtudou.github.io/dsh-touchbar/market/index.json` (served by GitHub Pages; fallback: `https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/market/index.json`);
 3. Search for “Session HUD” and install.
 
-After publishing to npm (`cd plugin && npm publish`), switch the index entry's `source` to `{"type": "npm"}`. Reaching the official catalog means a PR to the DSH repository.
-
-When the plugin changes, point `versions[0].source.commit` at the new SHA and run `./scripts/sync-pages.sh` to publish the index (and the landing page at <https://sumtudou.github.io/dsh-touchbar/>) to `gh-pages`. See [docs/RELEASING.md](docs/RELEASING.md).
+When the plugin changes, bump `plugin/package.json`, `npm publish`, update `versions[0]` in the index, then run `./scripts/sync-pages.sh` to publish the index (and the landing page at <https://sumtudou.github.io/dsh-touchbar/>) to `gh-pages`. Reaching the official catalog means a PR to the DSH repository. See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Development
 

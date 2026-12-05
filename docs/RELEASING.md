@@ -62,16 +62,19 @@ DSH_TOUCHBAR_BASE_URL=http://127.0.0.1:18777 \
 
 ## When the plugin changes
 
-The market index installs from a Git commit, not from npm, so a plugin change
-needs the index to point at the commit that contains it.
+The market index installs the package from npm, so a plugin change is an npm
+release plus an index bump.
 
-1. Bump `plugin/package.json` and the `versions[0]` entry in `market/index.json`
-   (version, `source.commit`, `publishTimestamp`).
-2. Publish the index: sync `market/` and `plugin/icon.svg` to `gh-pages`
-   (`git checkout gh-pages`, copy, commit, push). GitHub Pages serves
-   `https://sumtudou.github.io/dsh-touchbar/market/index.json`.
-3. Check it in the DSH Web UI: **Plugins → Discover → Add index source**, then
-   install the new version. The fallback raw URL must still parse as JSON.
+1. Bump `plugin/package.json` and `versions[0]` in `market/index.json` (version,
+   `publishTimestamp`); keep `"source": { "type": "npm" }`.
+2. `cd plugin && npm publish --access public`, then `npm view dsh-touchbar version`.
+3. Run `./scripts/sync-pages.sh` to publish the index to `gh-pages`.
+4. Check it in the DSH Web UI: **Plugins → Discover**, then install the new
+   version. The fallback raw URL must still parse as JSON.
+
+For an unreleased plugin, the index can instead point at Git
+(`"source": { "type": "git", "url": ..., "commit": ..., "path": "plugin" }`);
+switch it back to npm before publishing the index.
 
 ### Publishing the plugin to npm
 
@@ -85,16 +88,18 @@ npm publish --access public
 npm view dsh-touchbar version
 ```
 
-Then switch the market entry from Git to npm:
+The token must be a **granular access token** with *Read and write* on
+`dsh-touchbar` and **Bypass two-factor authentication** checked; a token without
+that checkbox still fails with `EOTP`, and an account with passkey-only 2FA has
+no one-time code to give the CLI. Keep `versions[0].version` equal to
+`plugin/package.json`, then run `./scripts/sync-pages.sh`.
 
-```json
-"source": { "type": "npm" }
-```
-
-keep `versions[0].version` equal to `plugin/package.json`, and run
-`./scripts/sync-pages.sh`. Verify by installing from the market and by checking
-that `npm view` reports the version the index lists. Until the first publish, the
-Git source in the index is what users get.
+The first publish of a brand-new package shows a public `0.0.0-stage`
+placeholder ("Temporary package placeholder for staged publishing") for a few
+minutes while npm processes the upload. That is not a staged release:
+`npm stage list` stays empty, and the real version appears once processing
+finishes. Check with `npm view dsh-touchbar version` before pointing the index at
+it.
 
 ## Notarization
 
