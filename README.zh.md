@@ -1,6 +1,7 @@
 # DSH Touch Bar
 
 [![Release](https://img.shields.io/github/v/release/Sumtudou/dsh-touchbar?sort=semver)](https://github.com/Sumtudou/dsh-touchbar/releases/latest)
+[![npm](https://img.shields.io/npm/v/dsh-touchbar?label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-touchbar)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS 12+](https://img.shields.io/badge/platform-macOS%2012%2B-lightgrey.svg)](#环境要求)
 
@@ -38,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/scripts/
 
 也可以手动：从 Release 页下载 `DSH-TouchBar-<版本>-universal.zip`，把 `DSH Touch Bar.app` 拖进 `/Applications`，再执行 `xattr -dr com.apple.quarantine "/Applications/DSH Touch Bar.app"` —— 包是 ad-hoc 签名、没有公证，首次启动需要这一步。
 
-**2. 插件** —— DSH 网页版 → **插件** → **Discover** → **添加索引源** → 填 `https://sumtudou.github.io/dsh-touchbar/market/index.json` → 搜“会话状态栏（Touch Bar）”安装。
+**2. 插件** —— DSH 网页版 → **插件** → **Discover** → **添加索引源** → 填 `https://sumtudou.github.io/dsh-touchbar/market/index.json` → 搜“会话状态栏（Touch Bar）”安装（索引会从 npm 装 [`dsh-touchbar`](https://www.npmjs.com/package/dsh-touchbar)）。
 
 没有插件市场入口的话，看下面[「上架 DSH 插件市场」](#上架-dsh-插件市场)里的手动装法。
 

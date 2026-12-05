@@ -1,6 +1,7 @@
 # DSH Touch Bar
 
 [![Release](https://img.shields.io/github/v/release/Sumtudou/dsh-touchbar?sort=semver)](https://github.com/Sumtudou/dsh-touchbar/releases/latest)
+[![npm](https://img.shields.io/npm/v/dsh-touchbar?label=npm&color=cb3837)](https://www.npmjs.com/package/dsh-touchbar)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform: macOS 12+](https://img.shields.io/badge/platform-macOS%2012%2B-lightgrey.svg)](#requirements)
 
@@ -38,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/scripts/
 
 Prefer to do it by hand? Download `DSH-TouchBar-<version>-universal.zip` from Releases, move `DSH Touch Bar.app` into `/Applications`, then run `xattr -dr com.apple.quarantine "/Applications/DSH Touch Bar.app"` — the bundle is ad-hoc signed, not notarized, so Gatekeeper needs that on first launch.
 
-**2. The plugin** — DSH Web UI → **Plugins** → **Discover** → **Add index source** → enter `https://sumtudou.github.io/dsh-touchbar/market/index.json` → install **Session HUD**.
+**2. The plugin** — DSH Web UI → **Plugins** → **Discover** → **Add index source** → enter `https://sumtudou.github.io/dsh-touchbar/market/index.json` → install **Session HUD** (the index installs [`dsh-touchbar`](https://www.npmjs.com/package/dsh-touchbar) from npm).
 
 No plugin market? See [DSH plugin market](#dsh-plugin-market) for the manual route.
 
