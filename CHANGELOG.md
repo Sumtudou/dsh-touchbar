@@ -1,5 +1,11 @@
 # Changelog
 
+## Plugin 0.3.1 — 2026-12-26
+
+Updated for DeepSeek Harness 0.4.0-alpha.2. The Timer service key moved from
+`timer` to `std:timer`; the Host half now injects `std:timer`, and the plugin
+declares `engines.dsh: ^0.4.0-alpha.2`.
+
 ## Plugin 0.3.0 — 2026-12-05
 
 The bundle package is now **`dsh-touchbar`**. The old name, `dsh-session-hud`,

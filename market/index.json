@@ -50,13 +50,13 @@
       },
       "versions": [
         {
-          "version": "0.3.0",
-          "publishTimestamp": 1796482047,
+          "version": "0.3.1",
+          "publishTimestamp": 1798286510,
           "source": {
             "type": "npm"
           },
           "engines": {
-            "dsh": ">=0.2.2"
+            "dsh": "^0.4.0-alpha.2"
           }
         }
       ]

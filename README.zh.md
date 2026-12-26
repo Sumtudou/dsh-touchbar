@@ -49,7 +49,7 @@ curl -fsSL https://raw.githubusercontent.com/Sumtudou/dsh-touchbar/main/scripts/
 
 - **带 Touch Bar 的 MacBook Pro**（2016–2019 款；Touch Bar 不能处在 F1–F12 模式）。
 - **macOS 12 Monterey 或更新**。
-- **DSH 0.2.2 或更新**（插件声明了 `engines.dsh`）。
+- **DSH 0.4.0-alpha.2 或更新**（插件声明了 `engines.dsh`）。
 - 从 Release 装的话不需要 Xcode。
 
 只在 MacBookPro17,1（M1 / macOS 14）上实测过。Intel 那一份能编译、能跑，但没在 Intel Touch Bar 真机上验证过 —— 欢迎回报。

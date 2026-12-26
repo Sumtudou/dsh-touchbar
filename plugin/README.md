@@ -17,7 +17,7 @@ DSH Web UI → **Plugins** → **Discover** → **Add index source**, enter
 **Session HUD (Touch Bar)**. A local checkout also works: **Plugins** →
 **Add plugin** → this `plugin/` directory.
 
-Requires DSH 0.2.2 or newer. The app itself is a separate download from the
+Requires DSH 0.4.0-alpha.2 or newer. The app itself is a separate download from the
 [releases page](https://github.com/Sumtudou/dsh-touchbar/releases).
 
 ## What it talks to

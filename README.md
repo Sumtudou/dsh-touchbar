@@ -49,7 +49,7 @@ A **DSH icon appears in the menu bar**: strip status, open the Web UI, re-presen
 
 - A MacBook Pro **with a Touch Bar** (2016–2019 models; the Touch Bar must not be pinned to F1–F12).
 - **macOS 12 Monterey or newer.**
-- **DSH 0.2.2 or newer** (the plugin declares `engines.dsh`).
+- **DSH 0.4.0-alpha.2 or newer** (the plugin declares `engines.dsh`).
 - The app itself needs no Xcode when installed from a release.
 
 Tested on a MacBookPro17,1 (M1, macOS 14). The Intel slice builds and runs, but has not been tested on Intel Touch Bar hardware — reports welcome.

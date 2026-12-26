@@ -19,7 +19,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 /** Services the feed needs. Credentials stay optional: the feed must work without them. */
-export const inject = ['agents', 'sessionController', 'timer']
+export const inject = ['agents', 'sessionController', 'std:timer']
 
 /**
  * DeepSeek list prices in CNY per million tokens, as `[off-peak, peak]`.
